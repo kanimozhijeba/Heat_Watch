@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#081426" />
+  <meta name="description" content="SIH 26083 - Extreme Heatwave Early Warning and Human Thermal Stress Index dashboard." />
+  <title>HeatWatch | SIH 26083</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://unpkg.com" />
+  <link rel="preconnect" href="https://tile.openstreetmap.org" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">☀</div>
+        <div><strong>HEAT<span>WATCH</span></strong><small>SIH 26083 · ALL LOCATIONS</small></div>
+      </div>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#overview" data-section="overview"><span>▦</span> Overview</a>
+        <a class="nav-link" href="#heatmap" data-section="heatmap"><span>⌖</span> Heat Risk Map</a>
+        <a class="nav-link" href="#utci" data-section="utci"><span>◉</span> UTCI Monitoring</a>
+        <a class="nav-link" href="#alerts" data-section="alerts"><span>⚑</span> Early Warnings <b id="navAlertCount">0</b></a>
+        <a class="nav-link" href="#analytics" data-section="analytics"><span>▥</span> Data Analytics</a>
+        <a class="nav-link" href="#precautions" data-section="precautions"><span>✚</span> Safety Precautions</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-status"><span class="pulse-dot"></span><div><strong>Monitoring active</strong><small id="activeLocationSide">Select a location</small></div></div>
+        <div class="problem-id">PROBLEM STATEMENT <strong>SIH 26083</strong></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open navigation">☰</button>
+          <div><div class="eyebrow">SMART INDIA HACKATHON / 2026</div><h1 id="pageTitle">Heatwave Overview</h1></div>
+        </div>
+        <div class="top-actions">
+          <form class="location-search" id="locationSearchForm" role="search">
+            <input id="locationSearch" type="search" placeholder="Search city or place…" aria-label="Search city or place" autocomplete="off" />
+            <button type="submit" aria-label="Search location">Search</button>
+          </form>
+          <div class="connection-pill" id="connectionPill"><span class="connection-dot"></span><span id="connectionText">Checking connection</span></div>
+          <button class="icon-btn" id="refreshBtn" title="Refresh weather data" aria-label="Refresh">↻</button>
+          <div class="date-chip" id="clock">--:--</div>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="page-section active" id="overview">
+          <div class="welcome-row">
+            <div><div class="eyebrow">CITY HEAT INTELLIGENCE</div><h2><span id="currentLocationTitle">Weather Monitor</span> <span class="live-tag"><i></i> LOCATION</span></h2>
+              <p class="muted">Monitor environmental conditions, thermal stress and ward-level heat risk.</p></div>
+            <div class="updated-text">Last updated <strong id="lastUpdated">Waiting for data…</strong></div>
+          </div>
+
+          <div class="alert-banner" id="topAlert">
+            <div class="alert-symbol">!</div>
+            <div><strong id="topAlertTitle">Heat-risk monitoring is active</strong><p id="topAlertText">Risk notifications will appear here when conditions are evaluated.</p></div>
+            <a href="#alerts" class="banner-link" data-go="alerts">View alerts →</a>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric-card">
+              <div class="metric-head"><span>Air Temperature</span><span class="metric-icon orange">♨</span></div>
+              <div class="metric-value"><span id="temperature">--</span><small>°C</small></div>
+              <div class="metric-foot"><span id="weatherDescription">Weather unavailable</span><span class="metric-sub">2 m air temperature</span></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-head"><span>Relative Humidity</span><span class="metric-icon blue">◌</span></div>
+              <div class="metric-value"><span id="humidity">--</span><small>%</small></div>
+              <div class="metric-foot"><span>Moisture in air</span><span class="metric-sub">Relative humidity</span></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-head"><span>Wind Speed</span><span class="metric-icon cyan">≋</span></div>
+              <div class="metric-value"><span id="wind">--</span><small>km/h</small></div>
+              <div class="metric-foot"><span>10 m wind observation</span><span class="metric-sub">Weather station/API</span></div>
+            </article>
+            <article class="metric-card highlight-card">
+              <div class="metric-head"><span>UTCI · Thermal Stress</span><span class="metric-icon red">◉</span></div>
+              <div class="metric-value"><span id="utciValue">--</span><small id="utciUnit">°C</small></div>
+              <div class="metric-foot"><span id="utciCategory">Awaiting UTCI data</span><span class="metric-sub" id="utciSource">Not calculated</span></div>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <article class="panel risk-panel">
+              <div class="panel-heading"><div><div class="eyebrow">CITY-WIDE ASSESSMENT</div><h3>Overall Heat Risk</h3></div><span class="status-chip" id="overallRiskChip">Awaiting validated UTCI</span></div>
+              <div class="risk-content">
+                <div class="risk-gauge" id="riskGauge"><div class="gauge-inner"><strong id="riskScore">--</strong><span>RISK SCORE</span></div></div>
+                <div class="risk-info"><div class="risk-level" id="overallRisk">Moderate</div><p id="riskSummary">A validated UTCI result is required before a heat-risk score can be shown.</p><div class="risk-legend"><span><i class="low"></i>Low</span><span><i class="moderate"></i>Moderate</span><span><i class="high"></i>High</span><span><i class="extreme"></i>Extreme</span></div></div>
+              </div>
+            </article>
+            <article class="panel ward-summary">
+              <div class="panel-heading"><div><div class="eyebrow">COVERAGE</div><h3>Location Monitoring</h3></div><span class="soft-icon">⌖</span></div>
+              <div class="ward-stats"><div><strong id="wardTotal">0</strong><span>Verified locations</span></div><div><strong class="danger-text" id="wardHigh">--</strong><span>High / extreme risk</span></div></div>
+              <div class="mini-progress"><div id="wardProgress"></div></div>
+              <p class="small-muted">Search for a place or select a point on the map to inspect its local weather.</p>
+              <a href="#heatmap" class="text-link" data-go="heatmap">Explore heat map →</a>
+            </article>
+          </div>
+
+          <div class="section-heading"><div><div class="eyebrow">CITY CONDITIONS</div><h3>Live Monitoring Snapshot</h3></div><span class="small-muted" id="weatherSourceLabel">Weather · Open-Meteo</span></div>
+          <div class="lower-grid">
+            <article class="panel chart-panel"><div class="panel-heading"><div><h3>Temperature Trend</h3><p class="small-muted">Hourly air temperature · °C</p></div><span class="chart-badge">24 HOURS</span></div><div class="chart-wrap"><canvas id="temperatureChart"></canvas></div></article>
+            <article class="panel insight-panel"><div class="panel-heading"><div><h3>Heat Safety Insight</h3><p class="small-muted">Based on current assessment</p></div><span class="soft-icon">✦</span></div><div class="insight-icon">☀</div><h4 id="insightTitle">Stay heat-aware</h4><p id="insightText">Drink water regularly, take breaks in shade and monitor official local advisories during hot weather.</p><a href="#precautions" class="text-link" data-go="precautions">View safety guide →</a></article>
+          </div>
+          <div class="data-note"><strong>Data integrity:</strong> Live and cached weather are labelled with their update time. UTCI-based risk alerts require a validated UTCI service and verified location data.</div>
+        </section>
+
+        <section class="page-section" id="heatmap">
+          <div class="section-heading page-intro"><div><div class="eyebrow">GEOSPATIAL INTELLIGENCE</div><h2>Location Heat Risk Map</h2><p class="muted">Search for any city or select a map point to load local weather conditions.</p></div><span class="map-source">Leaflet + OpenStreetMap</span></div>
+          <div class="map-layout">
+            <article class="panel map-panel"><div class="map-toolbar"><div><strong>Selected location monitoring</strong><small id="mapLocationLabel">Search a place or click the map</small></div><button class="outline-btn" id="resetMapBtn">↗ Reset view</button></div><div id="heatMap" role="application" aria-label="Interactive location heat risk map"></div><div class="map-legend"><span><i class="low"></i>Low</span><span><i class="moderate"></i>Moderate</span><span><i class="high"></i>High</span><span><i class="extreme"></i>Extreme</span></div></article>
+            <aside class="panel ward-detail" id="wardDetail"><div class="eyebrow">SELECTED LOCATION</div><h3 id="selectedWard">Select a location</h3><span class="risk-label moderate-label" id="selectedRisk">Awaiting data</span><div class="detail-stat"><span>UTCI</span><strong id="selectedUtci">-- °C</strong></div><div class="detail-stat"><span>Air temperature</span><strong id="selectedTemp">-- °C</strong></div><div class="detail-stat"><span>Humidity</span><strong id="selectedHumidity">-- %</strong></div><div class="detail-stat"><span>Wind speed</span><strong id="selectedWind">-- km/h</strong></div><div class="detail-divider"></div><h4>Recommended action</h4><p id="selectedAdvice" class="selected-advice">Search for a place or click the map to load weather and available heat-risk guidance.</p><button class="outline-btn" id="notifySelectedBtn" type="button">Check risk & create alert</button><p class="tiny-note" id="selectedDataNote">No location selected.</p></aside>
+          </div>
+        </section>
+
+        <section class="page-section" id="utci">
+          <div class="section-heading page-intro"><div><div class="eyebrow">HUMAN THERMAL COMFORT</div><h2>UTCI Monitoring</h2><p class="muted">Universal Thermal Climate Index · outdoor heat and cold stress assessment.</p></div><span class="utci-badge">UTCI · °C</span></div>
+          <div class="utci-grid">
+            <article class="panel utci-main"><div class="eyebrow">CURRENT INDEX</div><div class="utci-big"><strong id="utciLarge">--</strong><span>°C</span></div><h3 id="utciLargeCategory">UTCI not available</h3><p id="utciLargeDescription" class="muted">A validated UTCI result requires air temperature, mean radiant temperature, relative humidity and 10 m wind speed.</p><div class="source-line"><span class="source-dot"></span><span id="utciMethod">Waiting for validated UTCI source</span></div></article>
+            <article class="panel inputs-panel"><div class="panel-heading"><div><h3>Environmental Inputs</h3><p class="small-muted">Required UTCI parameters</p></div></div><div class="input-row"><span>Air temperature (Ta)</span><strong id="inputTa">-- °C</strong></div><div class="input-row"><span>Mean radiant temperature (Tmrt)</span><strong id="inputTmrt">Not supplied</strong></div><div class="input-row"><span>Relative humidity</span><strong id="inputRh">-- %</strong></div><div class="input-row"><span>Wind speed at 10 m</span><strong id="inputWind">-- m/s</strong></div><div class="data-note compact">Do not substitute air temperature for mean radiant temperature without a documented measurement or model. The UTCI operational procedure uses wind speed at 10 m.</div></article>
+          </div>
+          <article class="panel stress-scale"><div class="panel-heading"><div><h3>UTCI Thermal Stress Categories</h3><p class="small-muted">Standard UTCI category bands</p></div></div><div class="stress-list"><div><i class="stress-dot cold"></i><span>Extreme cold stress</span><strong>Below −40°C</strong></div><div><i class="stress-dot cold"></i><span>Very strong cold stress</span><strong>−40 to −27°C</strong></div><div><i class="stress-dot cold"></i><span>Strong cold stress</span><strong>−27 to −13°C</strong></div><div><i class="stress-dot cold"></i><span>Moderate cold stress</span><strong>−13 to 0°C</strong></div><div><i class="stress-dot neutral"></i><span>No thermal stress</span><strong>0 to 9°C</strong></div><div><i class="stress-dot warm"></i><span>Slight heat stress</span><strong>9 to 26°C</strong></div><div><i class="stress-dot warm"></i><span>Moderate heat stress</span><strong>26 to 32°C</strong></div><div><i class="stress-dot high"></i><span>Strong heat stress</span><strong>32 to 38°C</strong></div><div><i class="stress-dot extreme"></i><span>Very strong heat stress</span><strong>38 to 46°C</strong></div><div><i class="stress-dot extreme"></i><span>Extreme heat stress</span><strong>Above 46°C</strong></div></div></article>
+        </section>
+
+        <section class="page-section" id="alerts">
+          <div class="section-heading page-intro"><div><div class="eyebrow">AUTOMATED NOTIFICATION CENTRE</div><h2>Heatwave Early Warnings</h2><p class="muted">Risk-triggered alerts with location and safety guidance.</p></div><button class="outline-btn" id="clearAlertsBtn">Clear notifications</button></div>
+          <div class="alert-stats"><div class="panel"><span>Active alerts</span><strong id="activeAlertCount">0</strong></div><div class="panel"><span>High-risk locations</span><strong id="highAlertCount">0</strong></div><div class="panel"><span>In-app notifications</span><strong id="smsCount">0</strong></div></div>
+          <div class="panel alerts-panel"><div class="panel-heading"><div><h3>Recent notifications</h3><p class="small-muted">Generated automatically from the current risk dataset.</p></div><span class="chart-badge">IN-APP ALERTS</span></div><div id="alertsList" class="alerts-list"></div></div>
+          <div class="data-note">These are in-app notifications. Actual SMS delivery requires a secure backend and an authorized SMS provider.</div>
+        </section>
+
+        <section class="page-section" id="analytics">
+          <div class="section-heading page-intro"><div><div class="eyebrow">TRENDS & COMPARISONS</div><h2>Data Analytics</h2><p class="muted">Explore available weather trends for the selected location.</p></div><span class="chart-badge">CHART.JS</span></div>
+          <div class="analytics-grid"><article class="panel chart-panel"><div class="panel-heading"><div><h3>Daily Temperature Trend</h3><p class="small-muted">Forecast / observed hourly series</p></div></div><div class="chart-wrap tall"><canvas id="dailyChart"></canvas></div></article><article class="panel chart-panel"><div class="panel-heading"><div><h3>Ward Heat Risk Comparison</h3><p class="small-muted">Risk comparison appears when verified location data is available.</p></div></div><div class="chart-wrap tall"><canvas id="wardChart"></canvas></div></article></div>
+          <article class="panel chart-panel utci-chart-panel"><div class="panel-heading"><div><h3>UTCI Trend</h3><p class="small-muted">Only populated by validated UTCI results</p></div><span class="chart-badge" id="utciChartMode">Awaiting data</span></div><div class="chart-wrap medium"><canvas id="utciChart"></canvas></div></article>
+          <p class="tiny-note">Historical charts require an actual historical weather archive. Missing data is left blank rather than fabricated.</p>
+        </section>
+
+        <section class="page-section" id="precautions">
+          <div class="section-heading page-intro"><div><div class="eyebrow">PUBLIC HEALTH GUIDANCE</div><h2>Heatwave Safety Precautions</h2><p class="muted">Practical steps to reduce heat exposure and heat-related illness risk.</p></div><span class="safety-badge">STAY SAFE</span></div>
+          <div class="precaution-hero"><div><div class="eyebrow">WHEN TEMPERATURES RISE</div><h2>Stay cool. Stay hydrated.<br/>Look out for each other.</h2><p>Follow local public-health and disaster-management advisories. Move to a cooler place when possible.</p></div><div class="sun-art">☀</div></div>
+          <div class="precaution-grid">
+            <article class="panel precaution-card"><div class="precaution-icon orange-bg">◉</div><h3>For everyone</h3><ul><li>Drink water regularly; do not wait until you feel thirsty.</li><li>Limit strenuous outdoor activity during the hottest part of the day.</li><li>Use shade, a cool room or a well-ventilated space.</li><li>Wear light, loose-fitting clothing and use sun protection.</li><li>Never leave children or pets inside parked vehicles.</li></ul></article>
+            <article class="panel precaution-card"><div class="precaution-icon blue-bg">♡</div><h3>Children & elderly people</h3><ul><li>Check on children, older adults and people living alone.</li><li>Encourage frequent water breaks.</li><li>Keep living spaces as cool and ventilated as possible.</li><li>Watch for unusual weakness, dizziness or confusion.</li><li>Seek medical help promptly if someone becomes unwell.</li></ul></article>
+            <article class="panel precaution-card"><div class="precaution-icon yellow-bg">⌁</div><h3>Outdoor workers</h3><ul><li>Plan heavy work for cooler hours where possible.</li><li>Take regular shaded rest breaks.</li><li>Keep drinking water accessible at the worksite.</li><li>Use a buddy system to check for heat illness symptoms.</li><li>Follow workplace heat-safety procedures.</li></ul></article>
+          </div>
+          <div class="medical-note"><strong>Warning signs:</strong> Severe dizziness, fainting, confusion or worsening illness in hot conditions needs urgent medical assessment. Contact local emergency services using a number verified for your area. This prototype intentionally does not display unverified contact details.</div>
+        </section>
+
+        <footer class="footer"><span>HEATWATCH · SIH 26083</span><span>Decision-support interface · Follow official local advisories</span></footer>
+      </div>
+    </main>
+  </div>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <div class="mobile-scrim" id="mobileScrim"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

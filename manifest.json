@@ -1,0 +1,11 @@
+{
+  "name": "HeatWatch - Location Heat Risk",
+  "short_name": "HeatWatch",
+  "description": "Location-aware heatwave early warning and thermal stress monitoring",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#071323",
+  "theme_color": "#081426",
+  "icons": []
+}
