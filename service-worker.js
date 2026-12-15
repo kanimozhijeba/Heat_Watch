@@ -1,4 +1,4 @@
-const CACHE_NAME = "heatwatch-static-v2";
+const CACHE_NAME = "heatwatch-static-v3";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./script.js", "./manifest.json"];
 
 self.addEventListener("install", event => {

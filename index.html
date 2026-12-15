@@ -28,6 +28,7 @@
         <a class="nav-link" href="#utci" data-section="utci"><span>◉</span> UTCI Monitoring</a>
         <a class="nav-link" href="#alerts" data-section="alerts"><span>⚑</span> Early Warnings <b id="navAlertCount">0</b></a>
         <a class="nav-link" href="#analytics" data-section="analytics"><span>▥</span> Data Analytics</a>
+        <a class="nav-link" href="#data-offline" data-section="data-offline"><span>▤</span> Data & Offline</a>
         <a class="nav-link" href="#precautions" data-section="precautions"><span>✚</span> Safety Precautions</a>
       </nav>
       <div class="sidebar-bottom">
@@ -118,7 +119,7 @@
         <section class="page-section" id="heatmap">
           <div class="section-heading page-intro"><div><div class="eyebrow">GEOSPATIAL INTELLIGENCE</div><h2>Location Heat Risk Map</h2><p class="muted">Search for any city or select a map point to load local weather conditions.</p></div><span class="map-source">Leaflet + OpenStreetMap</span></div>
           <div class="map-layout">
-            <article class="panel map-panel"><div class="map-toolbar"><div><strong>Selected location monitoring</strong><small id="mapLocationLabel">Search a place or click the map</small></div><button class="outline-btn" id="resetMapBtn">↗ Reset view</button></div><div id="heatMap" role="application" aria-label="Interactive location heat risk map"></div><div class="map-legend"><span><i class="low"></i>Low</span><span><i class="moderate"></i>Moderate</span><span><i class="high"></i>High</span><span><i class="extreme"></i>Extreme</span></div></article>
+            <article class="panel map-panel"><div class="map-toolbar"><div><strong>Selected location monitoring</strong><small id="mapLocationLabel">Search a place or click the map</small></div><button class="outline-btn" id="resetMapBtn">↗ Reset view</button></div><div id="heatMap" role="application" aria-label="Interactive location heat risk map with illustrative sample zones"></div><div class="map-legend"><span class="sample-zone-key"></span><span>Illustrative sample zones only · not real boundaries or risk classifications</span></div></article>
             <aside class="panel ward-detail" id="wardDetail"><div class="eyebrow">SELECTED LOCATION</div><h3 id="selectedWard">Select a location</h3><span class="risk-label moderate-label" id="selectedRisk">Awaiting data</span><div class="detail-stat"><span>UTCI</span><strong id="selectedUtci">-- °C</strong></div><div class="detail-stat"><span>Air temperature</span><strong id="selectedTemp">-- °C</strong></div><div class="detail-stat"><span>Humidity</span><strong id="selectedHumidity">-- %</strong></div><div class="detail-stat"><span>Wind speed</span><strong id="selectedWind">-- km/h</strong></div><div class="detail-divider"></div><h4>Recommended action</h4><p id="selectedAdvice" class="selected-advice">Search for a place or click the map to load weather and available heat-risk guidance.</p><button class="outline-btn" id="notifySelectedBtn" type="button">Check risk & create alert</button><p class="tiny-note" id="selectedDataNote">No location selected.</p></aside>
           </div>
         </section>
@@ -144,6 +145,24 @@
           <div class="analytics-grid"><article class="panel chart-panel"><div class="panel-heading"><div><h3>Daily Temperature Trend</h3><p class="small-muted">Forecast / observed hourly series</p></div></div><div class="chart-wrap tall"><canvas id="dailyChart"></canvas></div></article><article class="panel chart-panel"><div class="panel-heading"><div><h3>Ward Heat Risk Comparison</h3><p class="small-muted">Risk comparison appears when verified location data is available.</p></div></div><div class="chart-wrap tall"><canvas id="wardChart"></canvas></div></article></div>
           <article class="panel chart-panel utci-chart-panel"><div class="panel-heading"><div><h3>UTCI Trend</h3><p class="small-muted">Only populated by validated UTCI results</p></div><span class="chart-badge" id="utciChartMode">Awaiting data</span></div><div class="chart-wrap medium"><canvas id="utciChart"></canvas></div></article>
           <p class="tiny-note">Historical charts require an actual historical weather archive. Missing data is left blank rather than fabricated.</p>
+        </section>
+
+        <section class="page-section" id="data-offline">
+          <div class="section-heading page-intro"><div><div class="eyebrow">LOCAL DATA & PROPOSED MEASUREMENTS</div><h2>Data Sources & Offline CSV</h2><p class="muted">View locally saved sensor readings and learn which measurements a future station could provide.</p></div><span class="chart-badge">LOCAL FILES</span></div>
+          <article class="panel csv-panel">
+            <div class="panel-heading"><div><h3>Import sensor readings</h3><p class="small-muted">Choose a CSV file already saved on this device. Imported rows are stored in this browser for offline viewing.</p></div></div>
+            <p class="csv-format"><strong>Expected columns:</strong> timestamp, location, temperature_c, humidity_percent, wind_speed_kmh, solar_radiation_w_m2, globe_temperature_c. Timestamp, location and at least one numeric measurement are required for each row.</p>
+            <div class="csv-actions"><label class="file-picker" for="csvFileInput">Choose CSV file</label><input id="csvFileInput" type="file" accept=".csv,text/csv" /><button class="outline-btn" id="downloadCsvTemplate" type="button">Download CSV template</button><button class="outline-btn" id="clearCsvData" type="button">Clear saved readings</button><span id="csvStatus" class="small-muted" aria-live="polite">No imported readings yet.</span></div>
+            <div class="table-scroll"><table class="data-table"><thead><tr><th>Timestamp</th><th>Location</th><th>Air temp (°C)</th><th>Humidity (%)</th><th>Wind (km/h)</th><th>Solar (W/m²)</th><th>Globe temp (°C)</th></tr></thead><tbody id="csvRows"><tr><td colspan="7" class="empty-cell">Import a CSV file to view local readings.</td></tr></tbody></table></div>
+            <p class="tiny-note">Imported readings are displayed as provided. They are not used to calculate UTCI or generate heat-risk alerts.</p>
+          </article>
+          <div class="sensor-grid">
+            <article class="panel sensor-card"><div class="eyebrow">PROPOSED SENSOR</div><h3>SHT31 / SHT35</h3><p>Measures air temperature and relative humidity.</p></article>
+            <article class="panel sensor-card"><div class="eyebrow">PROPOSED SENSOR</div><h3>Cup anemometer</h3><p>Measures wind speed.</p></article>
+            <article class="panel sensor-card"><div class="eyebrow">PROPOSED SENSOR</div><h3>Pyranometer</h3><p>Measures incoming solar radiation.</p></article>
+            <article class="panel sensor-card"><div class="eyebrow">PROPOSED SENSOR</div><h3>Black-globe thermometer</h3><p>Provides a measurement related to radiant heat exposure.</p></article>
+          </div>
+          <div class="data-note"><strong>Prototype limit:</strong> HeatWatch is not connected to these physical sensors. This page supports local CSV viewing only; direct sensor connection and validated UTCI/WBGT calculations are not implemented.</div>
         </section>
 
         <section class="page-section" id="precautions">

@@ -10,12 +10,13 @@ const CONFIG = {
   geocodingUrl: "https://geocoding-api.open-meteo.com/v1/search",
   utciEndpoint: "", // Set to your secure HTTPS backend endpoint.
   cacheKey: "heatwatch_sih26083_location_cache_v2",
-  alertKey: "heatwatch_sih26083_location_alerts_v2"
+  alertKey: "heatwatch_sih26083_location_alerts_v2",
+  csvKey: "heatwatch_sih26083_imported_readings_v1"
 };
 const state = {
   location: CONFIG.defaultLocation, weather: null, utci: null, source: "none",
-  updatedAt: null, offline: !navigator.onLine, map: null, marker: null,
-  charts: {}, alerts: [], searchResults: []
+  updatedAt: null, offline: !navigator.onLine, map: null, marker: null, sampleZones: [],
+  charts: {}, alerts: [], searchResults: [], csvRows: []
 };
 const $ = id => document.getElementById(id);
 const fmt = (v,d=1) => Number.isFinite(Number(v)) ? Number(v).toFixed(d) : "--";
@@ -41,6 +42,64 @@ function weatherText(code){
   if([61,63,65,66,67,80,81,82].includes(code))return "Rain";
   if([71,73,75,77,85,86].includes(code))return "Snow"; if([95,96,99].includes(code))return "Thunderstorm";
   return "Weather conditions unavailable";
+}
+function parseCsvText(text){
+  const rows=[]; let row=[], cell="", quoted=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(ch==='"'){
+      if(quoted&&text[i+1]==='"'){cell+='"';i++;} else quoted=!quoted;
+    } else if(ch===","&&!quoted){row.push(cell);cell="";}
+    else if((ch==="\n"||ch==="\r")&&!quoted){
+      row.push(cell); if(row.some(v=>v.trim()))rows.push(row);
+      row=[];cell="";if(ch==="\r"&&text[i+1]==="\n")i++;
+    } else cell+=ch;
+  }
+  if(cell.length||row.length){row.push(cell);if(row.some(v=>v.trim()))rows.push(row);}
+  return rows;
+}
+function normalizeCsvHeader(value){return String(value||"").replace(/^\uFEFF/,"").toLowerCase().replace(/[^a-z0-9]/g,"");}
+function importCsvText(text){
+  const table=parseCsvText(text);
+  if(table.length<2)throw new Error("The CSV needs a header row and at least one reading.");
+  const headers=table[0].map(normalizeCsvHeader), aliases={
+    timestamp:["timestamp","datetime","time","recordedat"],location:["location","place","ward"],
+    temperature:["temperaturec","airtemperaturec","temperature","airtemperature","tempc"],
+    humidity:["humiditypercent","relativehumiditypercent","humidity","relativehumidity"],
+    wind:["windspeedkmh","windspeed","windkmh"],solar:["solarradiationwm2","solarradiation","solarwm2"],
+    globe:["globetemperaturec","blackglobetemperaturec","globetemperature"]
+  };
+  const index={}; for(const [key,names] of Object.entries(aliases))index[key]=headers.findIndex(h=>names.includes(h));
+  if(index.timestamp<0||index.location<0)throw new Error("CSV must include timestamp and location columns.");
+  if(!["temperature","humidity","wind","solar","globe"].some(k=>index[k]>=0))throw new Error("CSV must include at least one supported measurement column.");
+  const rows=table.slice(1).map((cells,i)=>{
+    const get=k=>index[k]>=0?String(cells[index[k]]??"").trim():"";
+    const item={timestamp:get("timestamp"),location:get("location"),temperature:get("temperature"),humidity:get("humidity"),wind:get("wind"),solar:get("solar"),globe:get("globe")};
+    if(!item.timestamp||!item.location)throw new Error(`Row ${i+2}: timestamp and location are required.`);
+    const measurements=["temperature","humidity","wind","solar","globe"].filter(k=>index[k]>=0);
+    if(!measurements.some(k=>item[k]!==""))throw new Error(`Row ${i+2}: enter at least one measurement.`);
+    for(const k of measurements)if(item[k]!==""&&!Number.isFinite(Number(item[k])))throw new Error(`Row ${i+2}: ${k} must be a number or blank.`);
+    return item;
+  });
+  return rows;
+}
+function renderCsvRows(){
+  const body=$("csvRows"); if(!body)return; body.replaceChildren();
+  if(!state.csvRows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="empty-cell";td.textContent="Import a CSV file to view local readings.";tr.appendChild(td);body.appendChild(tr);$("csvStatus").textContent="No imported readings yet.";return;}
+  state.csvRows.forEach(r=>{const tr=document.createElement("tr");[r.timestamp,r.location,r.temperature,r.humidity,r.wind,r.solar,r.globe].forEach(v=>{const td=document.createElement("td");td.textContent=v||"—";tr.appendChild(td);});body.appendChild(tr);});
+  $("csvStatus").textContent=`${state.csvRows.length} locally saved reading${state.csvRows.length===1?"":"s"} · available offline`;
+}
+function loadCsvRows(){try{const saved=JSON.parse(localStorage.getItem(CONFIG.csvKey)||"[]");state.csvRows=Array.isArray(saved)?saved:[];}catch(e){state.csvRows=[];}}
+async function handleCsvImport(file){
+  if(!file)return;
+  try{const rows=importCsvText(await file.text());state.csvRows=rows;localStorage.setItem(CONFIG.csvKey,JSON.stringify(rows));renderCsvRows();toast(`${rows.length} readings imported for offline viewing.`);}
+  catch(e){$("csvStatus").textContent=e.message;toast(e.message);}
+  finally{$("csvFileInput").value="";}
+}
+function downloadCsvTemplate(){
+  const content="timestamp,location,temperature_c,humidity_percent,wind_speed_kmh,solar_radiation_w_m2,globe_temperature_c\n";
+  const link=document.createElement("a"),url=URL.createObjectURL(new Blob([content],{type:"text/csv;charset=utf-8"}));
+  link.href=url;link.download="heatwatch_sensor_template.csv";link.click();URL.revokeObjectURL(url);
 }
 function saveCache(){
   try{localStorage.setItem(CONFIG.cacheKey,JSON.stringify({location:state.location,weather:state.weather,utci:state.utci,updatedAt:state.updatedAt}));}catch(e){console.warn("Cache save failed",e);}
@@ -149,7 +208,7 @@ function renderSelected(){
 function initMap(){
   if(!window.L||state.map)return;
   state.map=L.map("heatMap",{scrollWheelZoom:true}).setView([state.location.latitude,state.location.longitude],11);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{attribution:"Tiles &copy; Esri",maxZoom:19}).addTo(state.map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19}).addTo(state.map);
   state.map.on("click",async e=>{
     const loc={name:`Selected map location (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`,latitude:e.latlng.lat,longitude:e.latlng.lng};
     await chooseLocation(loc);
@@ -160,6 +219,12 @@ function updateMapMarker(){
   if(!state.map)return;
   if(state.marker)state.marker.remove();
   state.marker=L.marker([state.location.latitude,state.location.longitude]).addTo(state.map).bindPopup(`<strong>${escapeHtml(state.location.name)}</strong><br/>Selected monitoring location`);
+  state.sampleZones.forEach(zone=>zone.remove());
+  state.sampleZones=[
+    {name:"Illustrative Zone A",lat:0.018,lng:-0.018,color:"#5ba8ff"},
+    {name:"Illustrative Zone B",lat:-0.016,lng:0.020,color:"#ffbd4a"},
+    {name:"Illustrative Zone C",lat:0.024,lng:0.026,color:"#ff7a5c"}
+  ].map(z=>L.circle([state.location.latitude+z.lat,state.location.longitude+z.lng],{radius:420,color:z.color,weight:2,fillColor:z.color,fillOpacity:.16,interactive:false}).addTo(state.map).bindTooltip(`${z.name} · sample only`));
   state.map.setView([state.location.latitude,state.location.longitude],Math.max(state.map.getZoom(),11));
 }
 async function chooseLocation(loc){
@@ -203,7 +268,7 @@ function renderCharts(){
 }
 function renderAll(){renderWeather();renderRisk();renderSelected();renderCharts();updateMapMarker();}
 function showSection(id){const t=$(id);if(!t)return;document.querySelectorAll(".page-section").forEach(s=>s.classList.toggle("active",s.id===id));document.querySelectorAll(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.section===id));
-  const titles={overview:"Heatwave Overview",heatmap:"Interactive Heat Risk Map",utci:"UTCI Monitoring",alerts:"Early Warning Centre",analytics:"Data Analytics",precautions:"Safety Precautions"};$("pageTitle").textContent=titles[id]||"HeatWatch";
+  const titles={overview:"Heatwave Overview",heatmap:"Interactive Heat Risk Map",utci:"UTCI Monitoring",alerts:"Early Warning Centre",analytics:"Data Analytics","data-offline":"Data Sources & Offline CSV",precautions:"Safety Precautions"};$("pageTitle").textContent=titles[id]||"HeatWatch";
   if(id==="heatmap"){initMap();setTimeout(()=>state.map?.invalidateSize(),100);} if(id==="analytics")setTimeout(()=>Object.values(state.charts).forEach(c=>c.resize()),80);
   $("sidebar").classList.remove("open");$("mobileScrim").classList.remove("show");}
 function bind(){
@@ -215,6 +280,9 @@ function bind(){
   $("resetMapBtn").addEventListener("click",()=>state.map?.setView([state.location.latitude,state.location.longitude],11));
   $("notifySelectedBtn").addEventListener("click",()=>checkAndCreateAlert(true));
   $("clearAlertsBtn").addEventListener("click",()=>{state.alerts=[];saveAlerts();renderAlerts();toast("Alert history cleared.");});
+  $("csvFileInput").addEventListener("change",e=>handleCsvImport(e.target.files[0]));
+  $("downloadCsvTemplate").addEventListener("click",downloadCsvTemplate);
+  $("clearCsvData").addEventListener("click",()=>{state.csvRows=[];localStorage.removeItem(CONFIG.csvKey);renderCsvRows();toast("Saved CSV readings cleared from this browser.");});
   $("locationSearchForm").addEventListener("submit",async e=>{e.preventDefault();const q=$("locationSearch").value.trim();if(!q)return;
     try{const results=await geocodePlace(q);if(results.length===1)await chooseLocation(results[0]);else showLocationChoices(results);}catch(err){toast(err.message);}});
 }
@@ -227,7 +295,7 @@ async function refreshCurrent(){setConnection();if(!navigator.onLine){toast("Off
   $("refreshBtn").textContent="…";try{await fetchWeatherForLocation(state.location);toast(`Weather refreshed for ${state.location.name}.`);}
   catch(e){console.warn(e);toast(e.message);}finally{$("refreshBtn").textContent="↻";}}
 function startClock(){const tick=()=>$("clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});tick();setInterval(tick,30000);}
-async function boot(){bind();startClock();setConnection();loadAlerts();
+async function boot(){bind();startClock();setConnection();loadAlerts();loadCsvRows();renderCsvRows();
   if(loadCache()){renderAll();setUpdated();}
   else {state.location=CONFIG.defaultLocation;$("currentLocationTitle").textContent="Weather Monitor";$("selectedWard").textContent="No location selected";renderAlerts();}
   const initial=(location.hash||"#overview").slice(1);showSection($(initial)?initial:"overview");
