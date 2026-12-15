@@ -62,6 +62,8 @@
             <div class="updated-text">Last updated <strong id="lastUpdated">Waiting for data…</strong></div>
           </div>
 
+          <div class="panel forecast-panel"><div class="panel-heading"><div><div class="eyebrow">WEATHER OUTLOOK</div><h3>Five-Day Forecast</h3><p class="small-muted">Daily air-temperature forecast from Open-Meteo; it is not a UTCI forecast.</p></div><span class="chart-badge">5 DAYS</span></div><div class="forecast-grid" id="fiveDayForecast"><div class="empty-state">Loading five-day forecast…</div></div></div>
+
           <div class="alert-banner" id="topAlert">
             <div class="alert-symbol">!</div>
             <div><strong id="topAlertTitle">Heat-risk monitoring is active</strong><p id="topAlertText">Risk notifications will appear here when conditions are evaluated.</p></div>
@@ -90,8 +92,6 @@
               <div class="metric-foot"><span id="utciCategory">Awaiting UTCI data</span><span class="metric-sub" id="utciSource">Not calculated</span></div>
             </article>
           </div>
-
-          <div class="panel forecast-panel"><div class="panel-heading"><div><div class="eyebrow">WEATHER OUTLOOK</div><h3>Five-Day Forecast</h3><p class="small-muted">Daily air-temperature forecast from Open-Meteo; it is not a UTCI forecast.</p></div><span class="chart-badge">5 DAYS</span></div><div class="forecast-grid" id="fiveDayForecast"><div class="empty-state">Loading five-day forecast…</div></div></div>
 
           <div class="overview-grid">
             <article class="panel risk-panel">
@@ -122,7 +122,7 @@
         <section class="page-section" id="heatmap">
           <div class="section-heading page-intro"><div><div class="eyebrow">GEOSPATIAL INTELLIGENCE</div><h2>Location Heat Risk Map</h2><p class="muted">Search for any city or select a map point to load local weather conditions.</p></div><span class="map-source">Leaflet + OpenStreetMap</span></div>
           <div class="map-layout">
-            <article class="panel map-panel"><div class="map-toolbar"><div><strong>Selected location monitoring</strong><small id="mapLocationLabel">Search a place or click the map</small></div><button class="outline-btn" id="resetMapBtn">↗ Reset view</button></div><div id="heatMap" role="application" aria-label="Interactive map with illustrative sample heat-risk zones"></div><div class="map-legend"><span class="sample-zone-key"></span><span>Sample zones and UTCI values only · illustrative, not real boundaries, measurements, or official risk classifications</span></div></article>
+            <article class="panel map-panel"><div class="map-toolbar"><div><strong>Selected location monitoring</strong><small id="mapLocationLabel">Search a place or click the map</small></div><button class="outline-btn" id="resetMapBtn">↗ Reset view</button></div><div id="heatMap" role="application" aria-label="Interactive map with five illustrative sample heat-risk zones"></div><div class="map-legend"><span><i class="low"></i>Low &lt;26°C</span><span><i class="moderate"></i>Moderate 26–31.9°C</span><span><i class="high"></i>High 32–37.9°C</span><span><i class="very-high"></i>Very high 38–45.9°C</span><span><i class="extreme"></i>Extreme ≥46°C</span><small>All map zones are illustrative demo examples, not live ward boundaries or official measurements.</small></div></article>
             <aside class="panel ward-detail" id="wardDetail"><div class="eyebrow">SELECTED LOCATION</div><h3 id="selectedWard">Select a location</h3><span class="risk-label moderate-label" id="selectedRisk">Awaiting data</span><div class="detail-stat"><span>UTCI</span><strong id="selectedUtci">-- °C</strong></div><div class="detail-stat"><span>Air temperature</span><strong id="selectedTemp">-- °C</strong></div><div class="detail-stat"><span>Humidity</span><strong id="selectedHumidity">-- %</strong></div><div class="detail-stat"><span>Wind speed</span><strong id="selectedWind">-- km/h</strong></div><div class="detail-divider"></div><h4>Recommended action</h4><p id="selectedAdvice" class="selected-advice">Search for a place or click the map to load weather and available heat-risk guidance.</p><button class="outline-btn" id="notifySelectedBtn" type="button">Check risk & create alert</button><p class="tiny-note" id="selectedDataNote">No location selected.</p></aside>
           </div>
         </section>
@@ -185,6 +185,15 @@
   </div>
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
   <div class="mobile-scrim" id="mobileScrim"></div>
+  <dialog class="sample-alert-dialog" id="sampleAlertDialog" aria-labelledby="sampleAlertTitle">
+    <div class="sample-alert-icon" aria-hidden="true">!</div>
+    <div class="eyebrow">PRESENTATION DEMO · NOT AN OFFICIAL WARNING</div>
+    <h2 id="sampleAlertTitle">Sample heat alert</h2>
+    <p><strong id="sampleAlertLocation">Chennai, Tamil Nadu, India</strong></p>
+    <p>Illustrative UTCI <strong>35.6°C</strong> · <strong>High / strong heat stress</strong></p>
+    <p>Reduce prolonged outdoor exertion, take frequent shaded breaks and keep drinking water available. This example is not calculated from live weather.</p>
+    <div class="sample-alert-actions"><button id="closeSampleAlert" class="outline-btn" type="button">Close alert</button><button id="viewSampleMap" class="outline-btn" type="button">View sample zones</button></div>
+  </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>

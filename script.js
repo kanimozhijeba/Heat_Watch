@@ -21,9 +21,11 @@ const state = {
 const DEMO = {
   utci: 35.6,
   zones: [
-    {name:"Sample Zone A",lat:0.018,lng:-0.018,value:29.4,color:"#f5c451"},
-    {name:"Sample Zone B",lat:-0.016,lng:0.020,value:35.6,color:"#ff923d"},
-    {name:"Sample Zone C",lat:0.024,lng:0.026,value:40.2,color:"#ff713d"}
+    {name:"Sample Zone 1",lat:0.020,lng:-0.018,value:23.8},
+    {name:"Sample Zone 2",lat:-0.018,lng:0.018,value:29.4},
+    {name:"Sample Zone 3",lat:0.026,lng:0.026,value:35.6},
+    {name:"Sample Zone 4",lat:-0.027,lng:-0.028,value:40.2},
+    {name:"Sample Zone 5",lat:0.004,lng:0.045,value:47.1}
   ]
 };
 const displayedUtci = () => state.demoMode ? {value:DEMO.utci,category:category(DEMO.utci),source:"Illustrative sample · demo mode"} : state.utci;
@@ -33,6 +35,7 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const category = v => v < 26 ? "No or slight heat stress" : v < 32 ? "Moderate heat stress" : v < 38 ? "Strong heat stress" : v < 46 ? "Very strong heat stress" : "Extreme heat stress";
 const riskName = v => v >= 46 ? "Extreme" : v >= 38 ? "Very high" : v >= 32 ? "High" : v >= 26 ? "Moderate" : "Low";
 const riskColor = r => ({Low:"#42c995",Moderate:"#f5c451",High:"#ff923d","Very high":"#ff713d",Extreme:"#ff5b5b"}[r] || "#91a4b9");
+const riskClass = v => v>=46?"extreme-label":v>=38?"very-high-label":v>=32?"high-label":v>=26?"moderate-label":"low-label";
 function toast(message) {
   const node=document.createElement("div"); node.className="toast"; node.textContent=message;
   $("toastStack").appendChild(node); setTimeout(()=>node.remove(),4200);
@@ -187,8 +190,8 @@ function renderWeather(){
 }
 function renderForecast(d){
   const box=$("fiveDayForecast"); if(!box)return;
-  if(!d?.time?.length){box.innerHTML='<div class="empty-state">Five-day forecast unavailable. Connect to the internet and refresh weather.</div>';return;}
-  box.innerHTML=d.time.slice(0,5).map((day,i)=>`<article class="forecast-day"><strong>${i===0?"Today":new Date(`${day}T12:00:00`).toLocaleDateString(undefined,{weekday:"short"})}</strong><span>${escapeHtml(day)}</span><b>${fmt(d.temperature_2m_max?.[i])}°</b><small>High</small><b class="forecast-low">${fmt(d.temperature_2m_min?.[i])}°</b><small>Low</small><span class="forecast-rain">Rain ${fmt(d.precipitation_sum?.[i],0)} mm</span></article>`).join("");
+  if(!d?.time?.length){box.innerHTML='<div class="empty-state">Five-day forecast is temporarily unavailable. Check the connection and use Refresh to try again; no forecast values are invented.</div>';return;}
+  box.innerHTML=d.time.slice(0,5).map((day,i)=>`<article class="forecast-day"><strong>${i===0?"Today":new Date(`${day}T12:00:00`).toLocaleDateString(undefined,{weekday:"short"})}</strong><span>${escapeHtml(day)}</span><b>${fmt(d.temperature_2m_max?.[i])}°C</b><small>High</small><b class="forecast-low">${fmt(d.temperature_2m_min?.[i])}°C</b><small>Low</small><span class="forecast-rain">Rain ${fmt(d.precipitation_sum?.[i],0)} mm</span></article>`).join("");
 }
 function renderRisk(){
   const u=displayedUtci(), has=!!u, v=has?u.value:null, risk=has?riskName(v):"Unavailable";
@@ -216,7 +219,7 @@ function renderSelected(){
   $("mapLocationLabel").textContent=state.location.name;
   const w=state.weather, u=displayedUtci();
   $("selectedRisk").textContent=u?(state.demoMode?`SAMPLE · ${riskName(u.value).toUpperCase()}`:riskName(u.value).toUpperCase()):"UTCI UNAVAILABLE";
-  $("selectedRisk").className=`risk-label ${u?(u.value>=46?"extreme-label":u.value>=32?"high-label":u.value>=26?"moderate-label":"low-label"):"moderate-label"}`;
+  $("selectedRisk").className=`risk-label ${u?riskClass(u.value):"moderate-label"}`;
   $("selectedUtci").textContent=u?`${fmt(u.value)} °C`:"Not calculated";
   $("selectedTemp").textContent=w?`${fmt(w.temperature)} °C`:"-- °C";
   $("selectedHumidity").textContent=w?`${fmt(w.humidity,0)} %`:"-- %";
@@ -238,9 +241,8 @@ function updateMapMarker(){
   if(!state.map)return;
   if(state.marker)state.marker.remove();
   state.marker=L.marker([state.location.latitude,state.location.longitude]).addTo(state.map).bindPopup(`<strong>${escapeHtml(state.location.name)}</strong><br/>Selected monitoring location`);
-  state.sampleZones.forEach(zone=>zone.remove());
   state.sampleZones.forEach(zone=>zone.remove()); state.sampleZones=[];
-  if(state.demoMode)state.sampleZones=DEMO.zones.map(z=>L.circle([state.location.latitude+z.lat,state.location.longitude+z.lng],{radius:420,color:z.color,weight:2,fillColor:z.color,fillOpacity:.22,interactive:true}).addTo(state.map).bindTooltip(`${z.name} · UTCI ${fmt(z.value)}°C · SAMPLE ONLY`,{sticky:true}).bindPopup(`<strong>${z.name} · SAMPLE ONLY</strong><br>Illustrative UTCI: ${fmt(z.value)}°C<br>${category(z.value)}<br><small>Not measured, validated, or an official zone.</small>`));
+  if(state.demoMode)state.sampleZones=DEMO.zones.map(z=>{const risk=riskName(z.value),color=riskColor(risk);return L.circle([state.location.latitude+z.lat,state.location.longitude+z.lng],{radius:620,color,weight:3,fillColor:color,fillOpacity:.48,interactive:true}).addTo(state.map).bindTooltip(`${z.name} · ${fmt(z.value)}°C · ${risk.toUpperCase()}`,{permanent:true,direction:"center",className:"sample-zone-label"}).bindPopup(`<strong style="color:${color}">${z.name} · ${risk.toUpperCase()} RISK</strong><br>Sample UTCI: ${fmt(z.value)}°C<br>${category(z.value)}<br><small>Illustrative demo value only. Not measured or an official zone.</small>`);});
   state.map.setView([state.location.latitude,state.location.longitude],Math.max(state.map.getZoom(),11));
 }
 async function chooseLocation(loc){
@@ -271,10 +273,16 @@ function renderAlerts(){
   const list=$("alertsList"); if(!list)return; list.innerHTML="";
   if(state.demoMode){const el=document.createElement("article");el.className="alert-item demo-alert";el.innerHTML=`<div class="alert-severity"></div><div><h4>SAMPLE DEMO ALERT · Strong heat stress · ${escapeHtml(state.location.name)}</h4><p>Illustrative UTCI: ${fmt(DEMO.utci)}°C. ${escapeHtml(adviceFor(DEMO.utci))} This is sample content only, not an official public warning.</p><small>Presentation example · not a live alert</small></div>`;list.appendChild(el);}
   const active=state.alerts;
-  if(!active.length)list.innerHTML='<div class="empty-state">No validated heat-risk alerts have been generated.</div>';
+  if(!active.length&&!state.demoMode)list.innerHTML='<div class="empty-state">No validated heat-risk alerts have been generated.</div>';
   active.forEach(a=>{const el=document.createElement("article");el.className=`alert-item ${a.value>=46?"extreme-alert":""}`;
     el.innerHTML=`<div class="alert-severity"></div><div><h4>${escapeHtml(a.risk)} heat-stress alert · ${escapeHtml(a.location)}</h4><p>Validated UTCI: ${fmt(a.value)}°C. ${escapeHtml(a.advice)}</p><small>${new Date(a.createdAt).toLocaleString()}</small></div>`;list.appendChild(el);});
   const count=active.length+(state.demoMode?1:0); ["activeAlertCount","highAlertCount","smsCount","navAlertCount"].forEach(id=>$(id).textContent=count);
+}
+function openSampleAlert(){
+  if(!state.demoMode)return;
+  const dialog=$("sampleAlertDialog"); if(!dialog||dialog.open)return;
+  $("sampleAlertLocation").textContent=state.location.name;
+  if(typeof dialog.showModal==="function")dialog.showModal();
 }
 function makeChart(id,config){const c=$(id);if(!c||!window.Chart)return;if(state.charts[id])state.charts[id].destroy();state.charts[id]=new Chart(c,config);}
 const chartOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#9eb1c4"}}},scales:{x:{ticks:{color:"#8095aa"},grid:{color:"#1b3045"}},y:{ticks:{color:"#8095aa"},grid:{color:"#1b3045"}}}};
@@ -298,6 +306,8 @@ function bind(){
   $("refreshBtn").addEventListener("click",()=>refreshCurrent());
   $("resetMapBtn").addEventListener("click",()=>state.map?.setView([state.location.latitude,state.location.longitude],11));
   $("notifySelectedBtn").addEventListener("click",()=>checkAndCreateAlert(true));
+  $("closeSampleAlert").addEventListener("click",()=>$("sampleAlertDialog").close());
+  $("viewSampleMap").addEventListener("click",()=>{$("sampleAlertDialog").close();showSection("heatmap");history.replaceState(null,"","#heatmap");});
   $("demoModeToggle").addEventListener("click",()=>{state.demoMode=!state.demoMode;renderAll();$("demoModeToggle").textContent=state.demoMode?"Turn sample demo off":"Turn sample demo on";document.querySelector(".demo-notice").classList.toggle("demo-disabled",!state.demoMode);toast(state.demoMode?"Sample demo mode on. Values are illustrative only.":"Sample mode off. Only validated UTCI results can trigger risk warnings.");});
   $("clearAlertsBtn").addEventListener("click",()=>{state.alerts=[];saveAlerts();renderAlerts();toast("Alert history cleared.");});
   $("csvFileInput").addEventListener("change",e=>handleCsvImport(e.target.files[0]));
@@ -317,9 +327,10 @@ async function refreshCurrent(){setConnection();if(!navigator.onLine){toast("Off
 function startClock(){const tick=()=>$("clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});tick();setInterval(tick,30000);}
 async function boot(){bind();startClock();setConnection();loadAlerts();loadCsvRows();renderCsvRows();
   if(loadCache()){renderAll();setUpdated();}
-  else {state.location=CONFIG.defaultLocation;$("currentLocationTitle").textContent="Weather Monitor";$("selectedWard").textContent="No location selected";renderAlerts();}
+  else {state.location=CONFIG.defaultLocation;$("currentLocationTitle").textContent="Weather Monitor";$("selectedWard").textContent="No location selected";renderAlerts();renderForecast(null);}
   const initial=(location.hash||"#overview").slice(1);showSection($(initial)?initial:"overview");
-  if(navigator.onLine){try{await fetchWeatherForLocation(state.location);}catch(e){toast("Weather could not be loaded. Search for a location or try again later.");}}
+  openSampleAlert();
+  if(navigator.onLine){try{await fetchWeatherForLocation(state.location);}catch(e){renderForecast(state.weather?.daily);toast("Weather could not be loaded. Search for a location or try again later.");}}
   window.addEventListener("online",()=>{setConnection();toast("Internet connection restored.");refreshCurrent();});
   window.addEventListener("offline",()=>{setConnection();toast("Offline mode: saved information remains available.");});
 }
