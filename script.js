@@ -1,6 +1,6 @@
 /* HeatWatch SIH 26083 - location-aware weather and UTCI dashboard.
-   Weather: Open-Meteo geocoding + forecast. UTCI alerts: validated backend only.
-   No sample weather, simulated ward scores, or invented UTCI values are generated.
+   Weather: Open-Meteo. Explicit presentation demo values are kept separate
+   from validated UTCI results and clearly marked throughout the interface.
 */
 "use strict";
 
@@ -16,8 +16,17 @@ const CONFIG = {
 const state = {
   location: CONFIG.defaultLocation, weather: null, utci: null, source: "none",
   updatedAt: null, offline: !navigator.onLine, map: null, marker: null, sampleZones: [],
-  charts: {}, alerts: [], searchResults: [], csvRows: []
+  charts: {}, alerts: [], searchResults: [], csvRows: [], demoMode: true
 };
+const DEMO = {
+  utci: 35.6,
+  zones: [
+    {name:"Sample Zone A",lat:0.018,lng:-0.018,value:29.4,color:"#f5c451"},
+    {name:"Sample Zone B",lat:-0.016,lng:0.020,value:35.6,color:"#ff923d"},
+    {name:"Sample Zone C",lat:0.024,lng:0.026,value:40.2,color:"#ff713d"}
+  ]
+};
+const displayedUtci = () => state.demoMode ? {value:DEMO.utci,category:category(DEMO.utci),source:"Illustrative sample · demo mode"} : state.utci;
 const $ = id => document.getElementById(id);
 const fmt = (v,d=1) => Number.isFinite(Number(v)) ? Number(v).toFixed(d) : "--";
 const escapeHtml = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -158,31 +167,41 @@ function renderWeather(){
   $("activeLocationSide").textContent=state.location.name;
   $("weatherSourceLabel").textContent=`${state.location.name} · Open-Meteo`;
   $("mapLocationLabel").textContent=state.location.name;
-  $("overallRiskChip").textContent=state.utci?"VALIDATED UTCI":"UTCI unavailable";
-  $("utciSource").textContent=state.utci?"Validated calculation":"Not calculated";
-  $("utciValue").textContent=state.utci?fmt(state.utci.value):"--";
-  $("utciCategory").textContent=state.utci?state.utci.category:"Awaiting validated UTCI service";
-  $("utciLarge").textContent=state.utci?fmt(state.utci.value):"--";
-  $("utciLargeCategory").textContent=state.utci?state.utci.category:"UTCI not calculated";
-  $("utciLargeDescription").textContent=state.utci?"Calculated by the configured validated UTCI service.":"Weather is available, but a validated UTCI result needs mean radiant temperature and a configured calculation service.";
-  $("utciMethod").textContent=state.utci?"VALIDATED UTCI SERVICE RESULT":"NOT CALCULATED · UTCI service not connected";
+  const u=displayedUtci();
+  $("overallRiskChip").textContent=state.demoMode?"SAMPLE DEMO · NOT LIVE":state.utci?"VALIDATED UTCI":"UTCI unavailable";
+  $("utciSource").textContent=state.demoMode?"SAMPLE · not measured":state.utci?"Validated calculation":"Not calculated";
+  $("utciValue").textContent=u?fmt(u.value):"--";
+  $("utciCategory").textContent=u?(state.demoMode?`SAMPLE · ${u.category}`:u.category):"Awaiting validated UTCI service";
+  $("utciLarge").textContent=u?fmt(u.value):"--";
+  $("utciLargeCategory").textContent=u?(state.demoMode?`SAMPLE · ${u.category}`:u.category):"UTCI not calculated";
+  $("utciLargeDescription").textContent=state.demoMode?"Illustrative presentation value only. It is not calculated from the live weather, and is not a measured or validated UTCI result.":state.utci?"Calculated by the configured validated UTCI service.":"Weather is available, but a validated UTCI result needs mean radiant temperature and a configured calculation service.";
+  $("utciMethod").textContent=state.demoMode?"SAMPLE DEMO VALUE · NOT CALCULATED":""+(state.utci?"VALIDATED UTCI SERVICE RESULT":"NOT CALCULATED · UTCI service not connected");
   $("inputTa").textContent=`${fmt(w.temperature)} °C`; $("inputRh").textContent=`${fmt(w.humidity,0)} %`;
   $("inputWind").textContent=`${fmt(w.windMs)} m/s`; $("inputTmrt").textContent="Not supplied by weather feed";
   $("insightTitle").textContent=w.temperature>=35?"Elevated air temperature":"Stay heat-aware";
   $("insightText").textContent=w.temperature>=35?"Air temperature is elevated. Reduce strenuous outdoor activity, drink water regularly and follow local public-health advisories.":"Drink water regularly, use shade and monitor local weather advisories.";
+  renderForecast(w.daily);
+  const demoButton=$("demoModeToggle"); if(demoButton)demoButton.textContent=state.demoMode?"Turn sample demo off":"Turn sample demo on";
+  const notice=document.querySelector(".demo-notice"); if(notice)notice.classList.toggle("demo-disabled",!state.demoMode);
   setUpdated();
 }
+function renderForecast(d){
+  const box=$("fiveDayForecast"); if(!box)return;
+  if(!d?.time?.length){box.innerHTML='<div class="empty-state">Five-day forecast unavailable. Connect to the internet and refresh weather.</div>';return;}
+  box.innerHTML=d.time.slice(0,5).map((day,i)=>`<article class="forecast-day"><strong>${i===0?"Today":new Date(`${day}T12:00:00`).toLocaleDateString(undefined,{weekday:"short"})}</strong><span>${escapeHtml(day)}</span><b>${fmt(d.temperature_2m_max?.[i])}°</b><small>High</small><b class="forecast-low">${fmt(d.temperature_2m_min?.[i])}°</b><small>Low</small><span class="forecast-rain">Rain ${fmt(d.precipitation_sum?.[i],0)} mm</span></article>`).join("");
+}
 function renderRisk(){
-  const has=!!state.utci, v=has?state.utci.value:null, risk=has?riskName(v):"Unavailable";
+  const u=displayedUtci(), has=!!u, v=has?u.value:null, risk=has?riskName(v):"Unavailable";
   $("wardTotal").textContent=has?"1":"0"; $("wardHigh").textContent=has&&v>=32?"1":"0";
   $("wardProgress").style.width=has&&v>=32?"100%":"0%";
   $("riskScore").textContent=has?Math.round(Math.max(0,Math.min(100,(v/50)*100))):"--";
+  $("riskGauge").querySelector(".gauge-inner span").textContent=state.demoMode?"SAMPLE SCORE":"RISK SCORE";
   $("overallRisk").textContent=risk; $("overallRisk").style.color=has?riskColor(risk):"#9eb1c4";
   const score=has?Math.max(0,Math.min(100,(v/50)*100)):0;
   $("riskGauge").style.background=`conic-gradient(${has?riskColor(risk):"#526477"} 0 ${score}%,#23364b ${score}% 100%)`;
-  $("riskSummary").textContent=has?`${state.location.name}: ${state.utci.category}. This is a location-level result, not a ward-wide assessment.`:"No validated UTCI result is available. Heat-risk score is withheld rather than estimated.";
-  $("topAlertTitle").textContent=has&&v>=32?`${risk} heat stress detected at selected location`:"Heat-risk status awaiting validated UTCI";
-  $("topAlertText").textContent=has&&v>=32?adviceFor(v):"Select a location and connect validated UTCI inputs to generate heat-risk alerts.";
+  $("riskSummary").textContent=has?(state.demoMode?`SAMPLE ONLY: ${state.location.name} · ${u.category}. Demo score is illustrative, not a validated risk assessment.`:`${state.location.name}: ${u.category}. This is a location-level result, not a ward-wide assessment.`):"No validated UTCI result is available. Heat-risk score is withheld rather than estimated.";
+  $("topAlertTitle").textContent=has&&v>=32?(state.demoMode?`SAMPLE DEMO ALERT · ${risk} heat stress`:`${risk} heat stress detected at selected location`):"Heat-risk status awaiting validated UTCI";
+  $("topAlertText").textContent=has&&v>=32?(state.demoMode?`Illustrative UTCI ${fmt(v)}°C · ${adviceFor(v)} This is not an official warning.`:adviceFor(v)):"Select a location and connect validated UTCI inputs to generate heat-risk alerts.";
   renderAlerts();
 }
 function adviceFor(v){
@@ -195,15 +214,15 @@ function adviceFor(v){
 function renderSelected(){
   $("selectedWard").textContent=state.location.name;
   $("mapLocationLabel").textContent=state.location.name;
-  const w=state.weather, u=state.utci;
-  $("selectedRisk").textContent=u?riskName(u.value).toUpperCase():"UTCI UNAVAILABLE";
+  const w=state.weather, u=displayedUtci();
+  $("selectedRisk").textContent=u?(state.demoMode?`SAMPLE · ${riskName(u.value).toUpperCase()}`:riskName(u.value).toUpperCase()):"UTCI UNAVAILABLE";
   $("selectedRisk").className=`risk-label ${u?(u.value>=46?"extreme-label":u.value>=32?"high-label":u.value>=26?"moderate-label":"low-label"):"moderate-label"}`;
   $("selectedUtci").textContent=u?`${fmt(u.value)} °C`:"Not calculated";
   $("selectedTemp").textContent=w?`${fmt(w.temperature)} °C`:"-- °C";
   $("selectedHumidity").textContent=w?`${fmt(w.humidity,0)} %`:"-- %";
   $("selectedWind").textContent=w?`${fmt(w.windKmh)} km/h`:"-- km/h";
-  $("selectedAdvice").textContent=u?adviceFor(u.value):"Weather conditions are shown, but no heat-risk classification can be issued until validated UTCI is available.";
-  $("selectedDataNote").textContent=state.source==="cached"?`Saved weather from ${new Date(state.updatedAt).toLocaleString()}; not live.`:state.source==="live"?`Weather updated ${new Date(state.updatedAt).toLocaleString()}.`:"No weather data.";
+  $("selectedAdvice").textContent=u?(state.demoMode?`SAMPLE DEMO ONLY · ${adviceFor(u.value)}`:adviceFor(u.value)):"Weather conditions are shown, but no heat-risk classification can be issued until validated UTCI is available.";
+  $("selectedDataNote").textContent=state.demoMode?"Sample UTCI and risk level · illustrative only; not derived from this location's weather.":state.source==="cached"?`Saved weather from ${new Date(state.updatedAt).toLocaleString()}; not live.`:state.source==="live"?`Weather updated ${new Date(state.updatedAt).toLocaleString()}.`:"No weather data.";
 }
 function initMap(){
   if(!window.L||state.map)return;
@@ -220,11 +239,8 @@ function updateMapMarker(){
   if(state.marker)state.marker.remove();
   state.marker=L.marker([state.location.latitude,state.location.longitude]).addTo(state.map).bindPopup(`<strong>${escapeHtml(state.location.name)}</strong><br/>Selected monitoring location`);
   state.sampleZones.forEach(zone=>zone.remove());
-  state.sampleZones=[
-    {name:"Illustrative Zone A",lat:0.018,lng:-0.018,color:"#5ba8ff"},
-    {name:"Illustrative Zone B",lat:-0.016,lng:0.020,color:"#ffbd4a"},
-    {name:"Illustrative Zone C",lat:0.024,lng:0.026,color:"#ff7a5c"}
-  ].map(z=>L.circle([state.location.latitude+z.lat,state.location.longitude+z.lng],{radius:420,color:z.color,weight:2,fillColor:z.color,fillOpacity:.16,interactive:false}).addTo(state.map).bindTooltip(`${z.name} · sample only`));
+  state.sampleZones.forEach(zone=>zone.remove()); state.sampleZones=[];
+  if(state.demoMode)state.sampleZones=DEMO.zones.map(z=>L.circle([state.location.latitude+z.lat,state.location.longitude+z.lng],{radius:420,color:z.color,weight:2,fillColor:z.color,fillOpacity:.22,interactive:true}).addTo(state.map).bindTooltip(`${z.name} · UTCI ${fmt(z.value)}°C · SAMPLE ONLY`,{sticky:true}).bindPopup(`<strong>${z.name} · SAMPLE ONLY</strong><br>Illustrative UTCI: ${fmt(z.value)}°C<br>${category(z.value)}<br><small>Not measured, validated, or an official zone.</small>`));
   state.map.setView([state.location.latitude,state.location.longitude],Math.max(state.map.getZoom(),11));
 }
 async function chooseLocation(loc){
@@ -233,6 +249,7 @@ async function chooseLocation(loc){
   catch(e){console.warn(e);toast(e.message);}
 }
 function createAlert(){
+  if(state.demoMode){toast(`SAMPLE DEMO ALERT: illustrative ${fmt(DEMO.utci)}°C strong heat stress. Not an official warning.`);return true;}
   if(!state.utci){toast("No alert generated: a validated UTCI result is not available for this location.");return false;}
   const v=state.utci.value; if(v<32){toast(`No heat warning threshold reached at ${state.location.name}.`);return false;}
   const key=`${state.location.latitude.toFixed(3)}|${state.location.longitude.toFixed(3)}|${Math.floor(v)}|${new Date().toISOString().slice(0,13)}`;
@@ -244,18 +261,20 @@ function createAlert(){
   return true;
 }
 function checkAndCreateAlert(showNoAlert=false){
-  if(state.utci&&state.utci.value>=32)createAlert();
+  if(state.demoMode){createAlert();}
+  else if(state.utci&&state.utci.value>=32)createAlert();
   else if(showNoAlert)toast(state.utci?"No heat warning threshold reached for this location.":"Location selected. A validated UTCI service is required before a heat warning can be issued.");
 }
 function saveAlerts(){try{localStorage.setItem(CONFIG.alertKey,JSON.stringify(state.alerts));}catch(e){}}
 function loadAlerts(){try{state.alerts=JSON.parse(localStorage.getItem(CONFIG.alertKey)||"[]");}catch(e){state.alerts=[];}}
 function renderAlerts(){
   const list=$("alertsList"); if(!list)return; list.innerHTML="";
+  if(state.demoMode){const el=document.createElement("article");el.className="alert-item demo-alert";el.innerHTML=`<div class="alert-severity"></div><div><h4>SAMPLE DEMO ALERT · Strong heat stress · ${escapeHtml(state.location.name)}</h4><p>Illustrative UTCI: ${fmt(DEMO.utci)}°C. ${escapeHtml(adviceFor(DEMO.utci))} This is sample content only, not an official public warning.</p><small>Presentation example · not a live alert</small></div>`;list.appendChild(el);}
   const active=state.alerts;
   if(!active.length)list.innerHTML='<div class="empty-state">No validated heat-risk alerts have been generated.</div>';
   active.forEach(a=>{const el=document.createElement("article");el.className=`alert-item ${a.value>=46?"extreme-alert":""}`;
     el.innerHTML=`<div class="alert-severity"></div><div><h4>${escapeHtml(a.risk)} heat-stress alert · ${escapeHtml(a.location)}</h4><p>Validated UTCI: ${fmt(a.value)}°C. ${escapeHtml(a.advice)}</p><small>${new Date(a.createdAt).toLocaleString()}</small></div>`;list.appendChild(el);});
-  const count=active.length; ["activeAlertCount","highAlertCount","smsCount","navAlertCount"].forEach(id=>$(id).textContent=count);
+  const count=active.length+(state.demoMode?1:0); ["activeAlertCount","highAlertCount","smsCount","navAlertCount"].forEach(id=>$(id).textContent=count);
 }
 function makeChart(id,config){const c=$(id);if(!c||!window.Chart)return;if(state.charts[id])state.charts[id].destroy();state.charts[id]=new Chart(c,config);}
 const chartOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#9eb1c4"}}},scales:{x:{ticks:{color:"#8095aa"},grid:{color:"#1b3045"}},y:{ticks:{color:"#8095aa"},grid:{color:"#1b3045"}}}};
@@ -263,8 +282,8 @@ function renderCharts(){
   const w=state.weather, h=w?.hourly, d=w?.daily;
   makeChart("temperatureChart",{type:"line",data:{labels:h?.time?.slice(0,24).map(x=>x.slice(11,16))||[],datasets:[{label:"Air temperature °C",data:h?.temperature_2m?.slice(0,24)||[],borderColor:"#ff963f",backgroundColor:"rgba(255,146,61,.16)",fill:true,tension:.3}]},options:chartOptions});
   makeChart("dailyChart",{type:"line",data:{labels:d?.time||[],datasets:[{label:"Maximum °C",data:d?.temperature_2m_max||[],borderColor:"#ff923d",tension:.3},{label:"Minimum °C",data:d?.temperature_2m_min||[],borderColor:"#5ba8ff",tension:.3}]},options:chartOptions});
-  makeChart("wardChart",{type:"bar",data:{labels:state.utci?[state.location.name]:[],datasets:[{label:"UTCI °C",data:state.utci?[state.utci.value]:[],backgroundColor:state.utci?[riskColor(riskName(state.utci.value))]:[]}]},options:chartOptions});
-  makeChart("utciChart",{type:"line",data:{labels:[],datasets:[{label:"Validated UTCI °C",data:[],borderColor:"#ff5b5b",tension:.3}]},options:chartOptions});
+  const u=displayedUtci(); makeChart("wardChart",{type:"bar",data:{labels:u?[state.demoMode?"Sample location":state.location.name]:[],datasets:[{label:state.demoMode?"Sample UTCI °C (illustrative)":"Validated UTCI °C",data:u?[u.value]:[],backgroundColor:u?[riskColor(riskName(u.value))]:[]}]},options:chartOptions});
+  makeChart("utciChart",{type:"line",data:{labels:state.demoMode?["Sample demonstration"]:[],datasets:[{label:state.demoMode?"Sample UTCI °C (illustrative)":"Validated UTCI °C",data:state.demoMode?[DEMO.utci]:[],borderColor:"#ff5b5b",tension:.3}]},options:chartOptions});
 }
 function renderAll(){renderWeather();renderRisk();renderSelected();renderCharts();updateMapMarker();}
 function showSection(id){const t=$(id);if(!t)return;document.querySelectorAll(".page-section").forEach(s=>s.classList.toggle("active",s.id===id));document.querySelectorAll(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.section===id));
@@ -279,6 +298,7 @@ function bind(){
   $("refreshBtn").addEventListener("click",()=>refreshCurrent());
   $("resetMapBtn").addEventListener("click",()=>state.map?.setView([state.location.latitude,state.location.longitude],11));
   $("notifySelectedBtn").addEventListener("click",()=>checkAndCreateAlert(true));
+  $("demoModeToggle").addEventListener("click",()=>{state.demoMode=!state.demoMode;renderAll();$("demoModeToggle").textContent=state.demoMode?"Turn sample demo off":"Turn sample demo on";document.querySelector(".demo-notice").classList.toggle("demo-disabled",!state.demoMode);toast(state.demoMode?"Sample demo mode on. Values are illustrative only.":"Sample mode off. Only validated UTCI results can trigger risk warnings.");});
   $("clearAlertsBtn").addEventListener("click",()=>{state.alerts=[];saveAlerts();renderAlerts();toast("Alert history cleared.");});
   $("csvFileInput").addEventListener("change",e=>handleCsvImport(e.target.files[0]));
   $("downloadCsvTemplate").addEventListener("click",downloadCsvTemplate);
